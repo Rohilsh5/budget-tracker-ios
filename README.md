@@ -6,8 +6,6 @@ A private budget tracker that works offline. You record money in and out, set a 
 
 *All figures shown are made-up sample data.*
 
-This follows my earlier [Flask and SQLite budget tracker](https://github.com/Rohilsh5/budget-tracker).
-
 ## Status
 
 This is a working web prototype. I'm using it to settle the features and design before building a native iPhone version in SwiftUI.
