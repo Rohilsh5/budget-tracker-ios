@@ -10,61 +10,28 @@
 </head>
 <body>
 <!-- app:start -->
-<header>
-  <div class="wrap">
-    <div class="top">
-      <h1>Budget tracker</h1>
-      <nav aria-label="Month">
-        <button type="button" id="prev" aria-label="Previous month">‹</button>
-        <strong id="month" aria-live="polite"></strong>
-        <button type="button" id="next" aria-label="Next month">›</button>
-      </nav>
-    </div>
-    <p id="headline-label"></p>
-    <p id="headline"></p>
-    <div class="track" id="total-track"><i></i></div>
-    <dl>
-      <div><dt>Money in</dt><dd id="income"></dd></div>
-      <div><dt>Money out</dt><dd id="spent"></dd></div>
-      <div><dt>Difference</dt><dd id="net"></dd></div>
-    </dl>
-  </div>
-</header>
-<main class="wrap">
-  <p id="sample">You're looking at made-up sample data. <button type="button" id="clear">Clear it and start fresh</button></p>
-  <section>
-    <h2>Add a transaction</h2>
-    <form id="add" novalidate>
-      <fieldset>
-        <legend>Type</legend>
-        <label><input type="radio" name="type" value="expense" id="type-expense" checked><span>Expense</span></label>
-        <label><input type="radio" name="type" value="income" id="type-income"><span>Income</span></label>
-      </fieldset>
-      <label for="amount">Amount<input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
-      <label for="date">Date<input id="date" type="date"></label>
-      <label for="category" id="category-field">Category<select id="category"></select></label>
-      <label for="note">Note<input id="note" maxlength="60" autocomplete="off" placeholder="Optional"></label>
-      <p id="error" role="alert"></p>
-      <button type="submit" class="primary">Add transaction</button>
-    </form>
-  </section>
-  <section>
-    <h2>Monthly budgets</h2>
-    <div id="budgets"></div>
-  </section>
-  <section>
-    <h2>Last six months</h2>
-    <p class="key"><span class="in">Money in</span><span class="out">Money out</span></p>
-    <div id="chart"></div>
-  </section>
-  <section>
-    <h2>Transactions</h2>
-    <ul id="list"></ul>
-  </section>
-</main>
-<div id="toast" role="status" hidden><span></span><button type="button" id="undo">Undo</button></div>
+<div class="app">
+  <nav aria-label="Main">
+    <button type="button" id="tab-home" aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</button>
+    <button type="button" id="tab-activity"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg>Activity</button>
+    <button type="button" id="tab-bills"><svg viewBox="0 0 24 24"><path d="M5 6h14v14H5zM5 10h14M9 3v4M15 3v4"/></svg>Bills</button>
+    <button type="button" id="tab-save"><svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 4 7-9M15 6h5v5"/></svg>Save</button>
+  </nav>
+  <main>
+    <p id="sample" hidden>Showing made-up sample data. <a href="#upload">Add your statement</a> to see your own.</p>
+    <p id="notice" role="status" hidden></p>
+    <div id="view"></div>
+    <section id="upload">
+      <h2>Add a bank statement</h2>
+      <p>Export your transactions as a CSV file from your bank's website, then add it here. It's read on this device and isn't sent anywhere.</p>
+      <label class="button" for="file">Choose CSV files<input type="file" id="file" accept=".csv,text/csv" multiple></label>
+      <button type="button" id="reset" class="link" hidden>Delete my data and show the sample</button>
+      <p id="confirm" hidden>This removes every statement saved here. <button type="button" id="reset-yes" class="link">Delete it</button> <button type="button" id="reset-no" class="link">Keep it</button></p>
+    </section>
+  </main>
+</div>
 <!-- app:end -->
-<script src="budget.js"></script>
+<script src="money.js"></script>
 <script src="sample.js"></script>
 <script src="app.js"></script>
 </body>

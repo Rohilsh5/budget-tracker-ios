@@ -1,209 +1,272 @@
-/* Screen updates and storage. All the maths lives in budget.js. */
+/* Screens and storage. All the statement and savings maths lives in money.js. */
 {
   'use strict';
 
-  const B = globalThis.Budget;
-  const KEY = 'budget-tracker-v1';
+  const M = globalThis.Money;
+  const KEY = 'budget-tracker-v2';
+  const MAX_FILE = 5 * 1024 * 1024;
   const $ = (id) => document.getElementById(id);
 
   const now = new Date();
-  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
-    .map((n) => String(n).padStart(2, '0')).join('-');
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 
   let state = load();
-  let month = today.slice(0, 7);
-  let removed = null;
-  let toastTimer;
+  let tab = 'home';
+  let search = '';
+  let filter = '';
+  let shown = 60;
+
+  function sample() {
+    const s = M.readStatement(globalThis.sampleStatement(today, M.addDays));
+    return M.cleanState({ sample: true, transactions: s.transactions, balance: s.balance, saving: 20000 });
+  }
 
   function load() {
     try {
       const saved = localStorage.getItem(KEY);
-      if (saved) return B.cleanState(JSON.parse(saved));
-    } catch { /* storage blocked or unreadable: fall through to the sample */ }
-    return B.cleanState(globalThis.sampleState(today.slice(0, 7), today, B.shiftMonth));
+      if (saved) {
+        const clean = M.cleanState(JSON.parse(saved));
+        if (clean.transactions.length && !clean.sample) return clean;
+      }
+    } catch { /* storage blocked or unreadable: show the sample */ }
+    return sample();
   }
 
   function save() {
+    if (state.sample) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
     } catch {
-      toast("Couldn't save. Your browser is blocking storage.", false);
+      notice("This is showing, but it couldn't be saved on this device.");
     }
   }
 
-  // Text always goes in through textContent, never innerHTML, so a note
+  function notice(text) {
+    $('notice').textContent = text;
+    $('notice').hidden = !text;
+  }
+
+  // Statement text only ever goes in through textContent, so a description
   // containing markup is shown as plain text instead of being run.
-  function el(tag, text = '', className = '') {
+  function el(tag, className, ...children) {
     const node = document.createElement(tag);
-    node.textContent = text;
     if (className) node.className = className;
+    node.append(...children.filter((c) => c !== null && c !== undefined));
     return node;
   }
 
-  function monthName(key, options) {
-    const [y, m] = key.split('-').map(Number);
-    return new Date(y, m - 1, 1).toLocaleDateString('en-AU', options);
-  }
+  const day = (date, options) => new Date(date + 'T00:00:00').toLocaleDateString('en-AU', options || { day: 'numeric', month: 'short' });
+  const amount = (cents) => el('span', cents > 0 ? 'num in' : 'num', (cents > 0 ? '+' : '') + M.format(cents));
+  const badge = (name) => {
+    const b = el('span', 'dot', name.charAt(0));
+    b.setAttribute('aria-hidden', 'true');
+    return b;
+  };
+  const line = (name, detail, right) => el('li', '', badge(name), el('div', 't', el('b', '', name), el('small', '', detail)), right);
+  const section = (title, ...children) => el('section', '', el('h2', '', title), ...children);
 
-  function track(percent) {
-    const bar = el('div', '', 'track');
-    const fill = el('i');
-    fill.style.width = Math.min(percent, 100) + '%';
-    bar.append(fill);
-    return bar;
-  }
+  function home(list) {
+    const asOf = M.latest(list);
+    const view = [];
+    const hero = el('div', 'hero');
+    const text = el('div');
+    const card = el('div', 'card', el('span', 'chip'));
 
-  function renderSummary(items) {
-    const t = B.totals(items);
-    const budget = Object.values(state.budgets).reduce((a, b) => a + b, 0);
-    const left = budget - t.spent;
-    $('month').textContent = monthName(month, { month: 'long', year: 'numeric' });
-    $('headline-label').textContent = !budget ? 'Spent this month'
-      : (left < 0 ? 'Over' : 'Left from') + ' your ' + B.formatCents(budget) + ' budget';
-    $('headline').textContent = B.formatCents(budget ? Math.abs(left) : t.spent);
-    $('total-track').classList.toggle('over', budget > 0 && left < 0);
-    $('total-track').firstElementChild.style.width = (budget ? Math.min(100, (t.spent / budget) * 100) : 0) + '%';
-    $('income').textContent = B.formatCents(t.income);
-    $('spent').textContent = B.formatCents(t.spent);
-    $('net').textContent = B.formatCents(t.net);
-  }
-
-  function renderBudgets(items) {
-    $('budgets').replaceChildren(...B.categoryReport(items, state.budgets).map((r) => {
-      const row = el('div', '', r.over ? 'row over' : 'row');
-      const text = el('div');
-      const status = !r.budget ? B.formatCents(r.spent) + ' spent, no budget set'
-        : B.formatCents(r.spent) + ' spent, ' + B.formatCents(Math.abs(r.left)) + (r.over ? ' over' : ' left');
-      text.append(el('b', r.name), el('small', status));
+    if (state.balance) {
+      const s = M.safeToSpend(list, state.balance.cents, state.saving);
+      const end = s.pay ? 'payday on ' + day(s.until, { weekday: 'long', day: 'numeric', month: 'long' }) : 'the end of the month';
+      text.append(
+        el('h1', '', 'Safe to spend today'),
+        el('p', 'huge', M.format(s.perDay, s.perDay >= 100000)),
+        el('p', 'soft', s.free < 0
+          ? 'Your bills and savings are ' + M.format(0 - s.free) + ' more than your balance until ' + end + '.'
+          : 'Each day until ' + end + ', with your bills and savings already set aside.'));
+      card.append(el('div', '', el('small', '', 'Everyday account'), el('b', '', M.format(state.balance.cents)), el('small', '', 'As of ' + day(state.balance.date))));
+      hero.append(text, card);
+      const working = [['Balance', state.balance.cents], ['Bills before then', 0 - s.bills], ['Savings set aside', 0 - state.saving], ['Left to spend over ' + s.days + (s.days === 1 ? ' day' : ' days'), s.free]];
+      const sum = el('ul', 'sum', ...working.map(([name, cents]) => el('li', '', el('span', 't', name), el('span', 'num', M.format(cents)))));
+      const bills = s.upcoming.length
+        ? el('ul', 'rows', ...s.upcoming.slice(0, 5).map((b) => line(b.merchant, day(b.date, { weekday: 'short', day: 'numeric', month: 'short' }), amount(0 - b.cents))))
+        : el('p', 'soft', 'No regular bills found before then.');
+      view.push(hero, el('div', 'two', section('How it adds up', sum), section('Coming up', bills)));
+    } else {
       const input = el('input');
-      input.id = 'budget-' + r.name.toLowerCase().replace(' ', '-');
+      input.id = 'balance';
       input.inputMode = 'decimal';
-      input.value = r.budget ? (r.budget / 100).toFixed(2) : '';
-      input.placeholder = 'Budget';
-      input.setAttribute('aria-label', r.name + ' monthly budget');
+      input.placeholder = '1,250.00';
       input.addEventListener('change', () => {
-        const blank = /^\$?\s*0*(\.0*)?$/.test(input.value.trim());
-        const cents = blank ? 0 : B.parseAmount(input.value);
-        if (cents === null) toast('Enter a budget like 250 or 250.00.', false);
-        else { state.budgets[r.name] = cents; save(); }
-        render();
-      });
-      row.append(text, input, track(r.percent));
-      return row;
-    }));
-  }
-
-  function renderChart() {
-    const months = B.history(state.transactions, month, 6);
-    const top = Math.max(1, ...months.flatMap((m) => [m.income, m.spent]));
-    $('chart').replaceChildren(...months.map((m) => {
-      const column = el('div');
-      const bars = el('div', '', 'bars');
-      for (const value of [m.income, m.spent]) {
-        const bar = el('i');
-        bar.style.height = (value / top) * 100 + '%';
-        bars.append(bar);
-      }
-      bars.setAttribute('role', 'img');
-      bars.setAttribute('aria-label', monthName(m.month, { month: 'long' }) + ': ' +
-        B.formatCents(m.income) + ' in, ' + B.formatCents(m.spent) + ' out');
-      const label = el('p', monthName(m.month, { month: 'short' }));
-      label.append(el('small', '$' + Math.round(m.spent / 100).toLocaleString('en-AU')));
-      column.append(bars, label);
-      return column;
-    }));
-  }
-
-  function renderList(items) {
-    if (!items.length) {
-      $('list').replaceChildren(el('li', 'Nothing recorded for this month yet.', 'empty'));
-      return;
-    }
-    const sorted = [...items].sort((a, b) => b.date.localeCompare(a.date));
-    $('list').replaceChildren(...sorted.map((t) => {
-      const name = t.type === 'income' ? 'Income' : t.category;
-      const [y, m, d] = t.date.split('-').map(Number);
-      const day = new Date(y, m - 1, d).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' });
-      const li = el('li');
-      const text = el('div');
-      text.append(el('b', t.note || name), el('small', t.note ? name + ', ' + day : day));
-      const button = el('button', '×');
-      button.type = 'button';
-      button.setAttribute('aria-label', 'Delete ' + (t.note || name) + ', ' + B.formatCents(t.cents));
-      button.addEventListener('click', () => {
-        removed = t;
-        state.transactions = state.transactions.filter((x) => x.id !== t.id);
+        const cents = M.parseMoney(input.value);
+        if (cents === null) return notice('Enter your balance like 1250 or 1,250.00.');
+        notice('');
+        state.balance = { cents, date: asOf };
         save();
         render();
-        toast('Transaction deleted', true);
       });
-      li.append(text, el('span', (t.type === 'income' ? '+' : '−') + B.formatCents(t.cents), 'sum ' + t.type), button);
-      return li;
-    }));
+      const label = el('label', 'field', "What's your balance now?", input);
+      label.htmlFor = 'balance';
+      hero.append(el('div', '', el('h1', '', 'One more number'), el('p', 'soft', "Your statement didn't include a balance, so I need it to work out what's safe to spend."), label));
+      view.push(hero);
+    }
+
+    const spend = Object.entries(M.spendByCategory(list, M.addDays(asOf, -29), asOf)).filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1]);
+    const top = spend.length ? spend[0][1] : 1;
+    const bars = spend.slice(0, 6).map(([name, cents]) => {
+      const bar = el('i');
+      bar.style.setProperty('--w', Math.max(1, (cents / top) * 100) + '%');
+      return el('div', 'bar', el('span', '', name), el('span', 'num', M.format(cents)), bar);
+    });
+    const recent = el('ul', 'rows', ...list.slice(0, 6).map((t) => line(t.merchant, t.category + ', ' + day(t.date), amount(t.cents))));
+    view.push(el('div', 'two', section('Last 30 days', ...bars), section('Recent', recent)));
+    return view;
+  }
+
+  function picker(t) {
+    const select = el('select', '', ...M.CATEGORIES.map((c) => new Option(c, c, false, c === t.category)));
+    select.setAttribute('aria-label', 'Category for ' + t.merchant);
+    select.addEventListener('change', () => {
+      state.choices[t.merchant] = select.value;
+      save();
+      notice(t.merchant + ' will always be ' + select.value + ' from now on.');
+      render();
+    });
+    return select;
+  }
+
+  function results(list) {
+    const words = search.trim().toLowerCase();
+    const found = list.filter((t) => (!filter || t.category === filter) && (!words || (t.merchant + ' ' + t.desc).toLowerCase().includes(words)));
+    const out = [];
+    let date = '';
+    let rows;
+    for (const t of found.slice(0, shown)) {
+      if (t.date !== date) {
+        date = t.date;
+        rows = el('ul', 'rows');
+        out.push(el('p', 'day', day(date, { weekday: 'long', day: 'numeric', month: 'long' })), rows);
+      }
+      rows.append(el('li', '', badge(t.merchant), el('div', 't', el('b', '', t.merchant), picker(t)), amount(t.cents)));
+    }
+    if (!found.length) out.push(el('p', 'day', 'Nothing matches that.'));
+    if (found.length > shown) {
+      const more = el('button', 'link', 'Show more');
+      more.type = 'button';
+      more.addEventListener('click', () => { shown += 100; render(); });
+      out.push(more);
+    }
+    return out;
+  }
+
+  function activity(list) {
+    const box = el('div', '', ...results(list));
+    const input = el('input');
+    input.id = 'search';
+    input.type = 'search';
+    input.placeholder = 'Search';
+    input.value = search;
+    input.setAttribute('aria-label', 'Search transactions');
+    const select = el('select', '', new Option('All categories', ''), ...M.CATEGORIES.map((c) => new Option(c, c, false, c === filter)));
+    select.id = 'filter';
+    select.setAttribute('aria-label', 'Filter by category');
+    const update = () => { search = input.value; filter = select.value; shown = 60; box.replaceChildren(...results(list)); };
+    input.addEventListener('input', update);
+    select.addEventListener('change', update);
+    return [el('h1', '', 'Activity'), el('p', 'soft', 'Sorted into categories for you. Change one and every visit to that place follows.'), el('div', 'tools', input, select), box];
+  }
+
+  function bills(list) {
+    const all = M.recurring(list, M.latest(list));
+    const row = (r) => {
+      const item = line(r.merchant, M.format(r.cents) + ' ' + r.label + ', next ' + day(r.next), el('span', 'num', M.format(r.yearly, true), el('small', '', 'a year')));
+      if (r.rise) item.children[1].append(el('span', 'rise', 'Up from ' + M.format(r.rise.from)));
+      return item;
+    };
+    const subs = all.filter((r) => r.category === 'Subscriptions');
+    const rest = all.filter((r) => r.category !== 'Subscriptions');
+    const total = subs.reduce((s, r) => s + r.yearly, 0);
+    const view = [el('h1', '', 'Subscriptions cost you'), el('p', 'huge', M.format(total, true)), el('p', 'soft', 'a year, found from charges that repeat on your statements.')];
+    if (subs.length) view.push(section('Subscriptions', el('ul', 'rows', ...subs.map(row))));
+    if (rest.length) view.push(section('Regular bills', el('ul', 'rows', ...rest.map(row))));
+    if (!all.length) view.push(section('Nothing found yet', el('p', 'soft', 'A charge needs to appear at least three times. Try adding three or more months of statements.')));
+    return view;
+  }
+
+  function saving(list) {
+    const tips = M.savingTips(list);
+    const total = tips.reduce((s, t) => s + t.cents, 0);
+    const input = el('input');
+    input.id = 'saving';
+    input.inputMode = 'decimal';
+    input.value = (state.saving / 100).toFixed(2);
+    input.addEventListener('change', () => {
+      const cents = M.parseMoney(input.value || '0');
+      if (cents === null || cents < 0) return notice('Enter an amount like 200 or 200.00.');
+      notice('Saved. Your safe to spend amount now allows for it.');
+      state.saving = cents;
+      save();
+      render();
+    });
+    const label = el('label', 'field', 'Set aside before next payday', input);
+    label.htmlFor = 'saving';
+    return [
+      el('h1', '', 'You could save up to'), el('p', 'huge', M.format(total, true)),
+      el('p', 'soft', tips.length ? 'a month, worked out from your own spending.' : 'Nothing stands out yet. More months of statements will help.'),
+      el('section', '', ...tips.map((t) => el('div', 'tip', el('h3', '', t.title), el('span', 'num', M.format(t.cents), el('small', '', ' / month')), el('p', '', t.body)))),
+      section('Your savings', el('p', 'soft', 'This comes off your balance before the app tells you what is safe to spend.'), label),
+      el('p', 'day', 'These are general ideas based on your transactions, not financial advice.'),
+    ];
   }
 
   function render() {
-    const items = B.forMonth(state.transactions, month);
+    const list = M.applyChoices(state.transactions, state.choices);
+    const views = { home, activity, bills, save: saving };
+    $('view').replaceChildren(...views[tab](list));
+    for (const name of Object.keys(views)) {
+      if (name === tab) $('tab-' + name).setAttribute('aria-current', 'page');
+      else $('tab-' + name).removeAttribute('aria-current');
+    }
     $('sample').hidden = !state.sample;
-    renderSummary(items);
-    renderBudgets(items);
-    renderChart();
-    renderList(items);
+    $('reset').hidden = state.sample;
+    $('confirm').hidden = true;
   }
 
-  function toast(message, canUndo) {
-    clearTimeout(toastTimer);
-    $('toast').firstElementChild.textContent = message;
-    $('undo').hidden = !canUndo;
-    $('toast').hidden = false;
-    toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
-  }
-
-  for (const name of B.CATEGORIES) $('category').append(el('option', name));
-  $('date').value = today;
-  $('prev').addEventListener('click', () => { month = B.shiftMonth(month, -1); render(); });
-  $('next').addEventListener('click', () => { month = B.shiftMonth(month, 1); render(); });
-  $('clear').addEventListener('click', () => { state = B.cleanState({}); save(); render(); });
-  $('undo').addEventListener('click', () => {
-    if (removed) state.transactions.push(removed);
-    removed = null;
-    $('toast').hidden = true;
-    save();
-    render();
-  });
-  for (const id of ['type-expense', 'type-income']) {
-    $(id).addEventListener('change', () => { $('category-field').hidden = $('type-income').checked; });
-  }
-
-  $('add').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const income = $('type-income').checked;
-    const transaction = {
-      id: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2),
-      type: income ? 'income' : 'expense',
-      cents: B.parseAmount($('amount').value),
-      category: income ? '' : $('category').value,
-      note: $('note').value.trim(),
-      date: $('date').value,
-    };
-    if (transaction.cents === null) {
-      $('error').textContent = 'Enter an amount like 12 or 12.50.';
-      $('amount').focus();
-      return;
+  async function addFiles(files) {
+    let next = state.sample ? { ...state, sample: false, transactions: [], balance: null, saving: 0, choices: {} } : state;
+    const messages = [];
+    let added = 0;
+    for (const file of files) {
+      if (!/\.csv$/i.test(file.name)) { messages.push(file.name + ": only CSV files work for now. Your bank's export page should offer CSV."); continue; }
+      if (file.size > MAX_FILE) { messages.push(file.name + ': that file is over 5 MB.'); continue; }
+      const s = M.readStatement(await file.text());
+      if (s.error) { messages.push(file.name + ': ' + s.error); continue; }
+      const merged = M.merge(next.transactions, s.transactions);
+      const newer = s.balance && (!next.balance || s.balance.date >= next.balance.date);
+      next = { ...next, transactions: merged.all, balance: newer ? s.balance : next.balance };
+      added += merged.added;
+      const repeats = s.transactions.length - merged.added;
+      messages.push('Added ' + merged.added + ' transactions' + (repeats ? ', left out ' + repeats + ' already here' : '') +
+        (s.skipped ? ", couldn't read " + s.skipped + (s.skipped === 1 ? ' row' : ' rows') : '') + '.');
     }
-    if (!B.isTransaction(transaction)) {
-      $('error').textContent = 'Choose a valid date.';
-      $('date').focus();
-      return;
-    }
-    $('error').textContent = '';
-    state.transactions.push(transaction);
-    month = transaction.date.slice(0, 7);
-    save();
+    if (added) { state = next; save(); tab = 'home'; }
     render();
-    $('amount').value = '';
-    $('note').value = '';
-    toast('Transaction added', false);
+    notice(messages.join(' '));
+    scrollTo(0, 0);
+  }
+
+  for (const name of ['home', 'activity', 'bills', 'save']) {
+    $('tab-' + name).addEventListener('click', () => { tab = name; notice(''); render(); scrollTo(0, 0); });
+  }
+  $('file').addEventListener('change', (e) => { const files = [...e.target.files]; e.target.value = ''; addFiles(files); });
+  const drop = $('upload');
+  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('drag'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('drag'); addFiles([...e.dataTransfer.files]); });
+  $('reset').addEventListener('click', () => { $('confirm').hidden = false; });
+  $('reset-no').addEventListener('click', () => { $('confirm').hidden = true; });
+  $('reset-yes').addEventListener('click', () => {
+    try { localStorage.removeItem(KEY); } catch { /* nothing was saved */ }
+    state = sample();
+    render();
+    notice('Your data has been deleted from this device.');
   });
 
   render();
