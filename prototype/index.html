@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Budget tracker</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!-- app:start -->
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1>Budget tracker</h1>
+      <nav aria-label="Month">
+        <button type="button" id="prev" aria-label="Previous month">‹</button>
+        <strong id="month" aria-live="polite"></strong>
+        <button type="button" id="next" aria-label="Next month">›</button>
+      </nav>
+    </div>
+    <p id="headline-label"></p>
+    <p id="headline"></p>
+    <div class="track" id="total-track"><i></i></div>
+    <dl>
+      <div><dt>Money in</dt><dd id="income"></dd></div>
+      <div><dt>Money out</dt><dd id="spent"></dd></div>
+      <div><dt>Difference</dt><dd id="net"></dd></div>
+    </dl>
+  </div>
+</header>
+<main class="wrap">
+  <p id="sample">You're looking at made-up sample data. <button type="button" id="clear">Clear it and start fresh</button></p>
+  <section>
+    <h2>Add a transaction</h2>
+    <form id="add" novalidate>
+      <fieldset>
+        <legend>Type</legend>
+        <label><input type="radio" name="type" value="expense" id="type-expense" checked><span>Expense</span></label>
+        <label><input type="radio" name="type" value="income" id="type-income"><span>Income</span></label>
+      </fieldset>
+      <label for="amount">Amount<input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+      <label for="date">Date<input id="date" type="date"></label>
+      <label for="category" id="category-field">Category<select id="category"></select></label>
+      <label for="note">Note<input id="note" maxlength="60" autocomplete="off" placeholder="Optional"></label>
+      <p id="error" role="alert"></p>
+      <button type="submit" class="primary">Add transaction</button>
+    </form>
+  </section>
+  <section>
+    <h2>Monthly budgets</h2>
+    <div id="budgets"></div>
+  </section>
+  <section>
+    <h2>Last six months</h2>
+    <p class="key"><span class="in">Money in</span><span class="out">Money out</span></p>
+    <div id="chart"></div>
+  </section>
+  <section>
+    <h2>Transactions</h2>
+    <ul id="list"></ul>
+  </section>
+</main>
+<div id="toast" role="status" hidden><span></span><button type="button" id="undo">Undo</button></div>
+<!-- app:end -->
+<script src="budget.js"></script>
+<script src="sample.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
