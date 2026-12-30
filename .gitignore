@@ -1,0 +1,23 @@
+# macOS and editors
+.DS_Store
+.vscode/
+.idea/
+
+# Node
+node_modules/
+
+# Secrets
+.env
+.env.*
+*.pem
+*.p8
+*.p12
+*.mobileprovision
+
+# Xcode
+xcuserdata/
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+.build/
