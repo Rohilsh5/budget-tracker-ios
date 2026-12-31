@@ -232,6 +232,18 @@
     return result;
   }
 
+  /** Money in, money out and what's left. Transfers are ignored. */
+  function cashFlow(transactions, from, to) {
+    let moneyIn = 0;
+    let moneyOut = 0;
+    for (const t of transactions) {
+      if (t.date < from || t.date > to) continue;
+      if (t.category === 'Income') moneyIn += t.cents;
+      else if (isSpending(t)) moneyOut -= t.cents;
+    }
+    return { moneyIn, moneyOut, left: moneyIn - moneyOut };
+  }
+
   const CADENCES = [
     { days: 7, slack: 1, perYear: 52, label: 'weekly' },
     { days: 14, slack: 2, perYear: 26, label: 'fortnightly' },
@@ -399,7 +411,7 @@
 
   const api = {
     SPENDING, CATEGORIES, parseDate, parseMoney, format, addDays, addMonth, daysBetween, cleanMerchant, identify,
-    parseCsv, readStatement, merge, applyChoices, latest, spendByCategory, recurring, payday, safeToSpend, savingTips, cleanState,
+    parseCsv, readStatement, merge, applyChoices, latest, spendByCategory, cashFlow, recurring, payday, safeToSpend, savingTips, cleanState,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Money = api;

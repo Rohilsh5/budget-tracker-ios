@@ -124,3 +124,14 @@ test('the sample statement exercises every feature', () => {
     assert.ok(M.savingTips(s.transactions).length >= 5);
   }
 });
+
+test('cash flow: ignores transfers, other dates, and counts refunds as less spending', () => {
+  const list = [
+    row('2026-11-30', -9900, 'COLES 0456'),
+    row('2026-12-01', 200000, 'SALARY ACME'),
+    row('2026-12-02', -5000, 'COLES 0456'),
+    row('2026-12-03', 1000, 'COLES 0456'),
+    row('2026-12-04', -10000, 'TRANSFER TO SAVINGS'),
+  ];
+  assert.deepEqual(M.cashFlow(list, '2026-12-01', '2026-12-31'), { moneyIn: 200000, moneyOut: 4000, left: 196000 });
+});

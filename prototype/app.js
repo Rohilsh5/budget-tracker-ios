@@ -117,6 +117,11 @@
     });
     const recent = el('ul', 'rows', ...list.slice(0, 6).map((t) => line(t.merchant, t.category + ', ' + day(t.date), amount(t.cents))));
     view.push(el('div', 'two', section('Last 30 days', ...bars), section('Recent', recent)));
+
+    const flow = M.cashFlow(list, M.addDays(asOf, -29), asOf);
+    const flowRows = [['Money in', flow.moneyIn], ['Money out', 0 - flow.moneyOut], ['Left over', flow.left]];
+    view.push(section('Money in and out', el('p', 'soft', 'Last 30 days, not counting transfers.'), el('ul', 'sum', ...flowRows.map(([name, cents]) =>
+      el('li', '', el('span', 't', name), el('span', 'num', M.format(cents)))))));
     return view;
   }
 
