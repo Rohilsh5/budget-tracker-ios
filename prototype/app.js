@@ -65,6 +65,31 @@
   const line = (name, detail, right) => el('li', '', badge(name), el('div', 't', el('b', '', name), el('small', '', detail)), right);
   const section = (title, ...children) => el('section', '', el('h2', '', title), ...children);
 
+  function openTab(name) {
+    tab = name;
+    notice('');
+    render();
+    scrollTo(0, 0);
+  }
+
+  function shortcuts() {
+    const actions = [
+      ['Search activity', () => openTab('activity')],
+      ['See my bills', () => openTab('bills')],
+      ['Find savings', () => openTab('save')],
+      ['Add a statement', () => $('upload').scrollIntoView()],
+    ];
+    const box = el('div', 'shortcuts', ...actions.map(([name, action]) => {
+      const button = el('button', '', name);
+      button.type = 'button';
+      button.addEventListener('click', action);
+      return button;
+    }));
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', 'Shortcuts');
+    return box;
+  }
+
   function home(list) {
     const asOf = M.latest(list);
     const view = [];
@@ -107,6 +132,8 @@
       hero.append(el('div', '', el('h1', '', 'One more number'), el('p', 'soft', "Your statement didn't include a balance, so I need it to work out what's safe to spend."), label));
       view.push(hero);
     }
+
+    view.splice(1, 0, shortcuts()); // straight after the balance
 
     const spend = Object.entries(M.spendByCategory(list, M.addDays(asOf, -29), asOf)).filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1]);
     const top = spend.length ? spend[0][1] : 1;
@@ -258,7 +285,7 @@
   }
 
   for (const name of ['home', 'activity', 'bills', 'save']) {
-    $('tab-' + name).addEventListener('click', () => { tab = name; notice(''); render(); scrollTo(0, 0); });
+    $('tab-' + name).addEventListener('click', () => openTab(name));
   }
   $('file').addEventListener('change', (e) => { const files = [...e.target.files]; e.target.value = ''; addFiles(files); });
   const drop = $('upload');

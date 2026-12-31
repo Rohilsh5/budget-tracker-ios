@@ -33,6 +33,10 @@ section{margin-top:44px}
 .card b{display:block;font-size:30px;font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .card small{color:#d6e6f7}
 
+.shortcuts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:32px}
+.shortcuts button{min-height:56px;padding:8px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);font-weight:500}
+.shortcuts button:hover{border-color:var(--blush)}
+
 .rows li,.sum li{display:flex;align-items:center;gap:14px;padding-block:13px;border-bottom:1px solid var(--line)}
 .rows li:last-child{border:0}
 .rows .num{text-align:right}
@@ -78,6 +82,7 @@ option{background:var(--panel);color:var(--ink)}
   nav{position:sticky;top:env(safe-area-inset-top,0px);align-self:start;display:block;border:0;background:none;padding:40px 0 0}
   nav button{display:flex;align-items:center;gap:12px;width:100%;font-size:16px}
   main{padding-top:48px;padding-bottom:64px}
+  .shortcuts{grid-template-columns:repeat(4,1fr)}
 }
 @media(min-width:900px){
   .hero{grid-template-columns:minmax(0,1fr) 340px;align-items:center}
